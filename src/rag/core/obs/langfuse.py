@@ -7,13 +7,13 @@ tracer so the request path never blocks on observability.
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
+from typing import Any, Self
 
 from rag.utils.config import Config
 
 logger = logging.getLogger(__name__)
 
-_tracer: Optional["Tracer"] = None
+_tracer: Tracer | None = None
 
 
 class SpanHandle:
@@ -33,7 +33,7 @@ class SpanHandle:
         *,
         output: Any = None,
         metadata: Any = None,
-        usage_details: Optional[dict[str, int]] = None,
+        usage_details: dict[str, int] | None = None,
         **kwargs: Any,
     ) -> None:
         if not self.enabled:
@@ -66,7 +66,7 @@ class SpanHandle:
         input: Any = None,
         metadata: Any = None,
         as_type: str = "span",
-    ) -> "SpanHandle":
+    ) -> SpanHandle:
         if not self.enabled:
             return SpanHandle(enabled=False)
         try:
@@ -87,8 +87,8 @@ class SpanHandle:
         *,
         input: Any = None,
         metadata: Any = None,
-        model: Optional[str] = None,
-    ) -> "SpanHandle":
+        model: str | None = None,
+    ) -> SpanHandle:
         if not self.enabled:
             return SpanHandle(enabled=False)
         try:
@@ -105,7 +105,7 @@ class SpanHandle:
             logger.exception("Langfuse generation start failed; continuing")
             return SpanHandle(enabled=False)
 
-    def __enter__(self) -> "SpanHandle":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> bool:

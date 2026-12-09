@@ -1,14 +1,13 @@
 import hashlib
 import uuid
-from typing import Any, Optional
+from typing import Any
 
 from FlagEmbedding import BGEM3FlagModel
 from langchain_core.documents import Document
 from qdrant_client import QdrantClient, models
 
-from rag.utils.config import Config
 from rag.retrieval.reranker import rerank_documents
-
+from rag.utils.config import Config
 
 # =========================
 # 1. 基础配置
@@ -411,7 +410,7 @@ def save_to_vector_store(documents):
 def delete_document_points(
     document_id: str,
     *,
-    client: Optional[QdrantClient] = None,
+    client: QdrantClient | None = None,
 ) -> None:
     """Delete all points for a document_id."""
 
@@ -438,7 +437,7 @@ def purge_old_versions(
     document_id: str,
     current_version: int,
     *,
-    client: Optional[QdrantClient] = None,
+    client: QdrantClient | None = None,
 ) -> None:
     """Delete points for document_id where version < current_version."""
 
@@ -476,8 +475,8 @@ def hybrid_search(
     query,
     top_k=5,
     *,
-    tenant_id: Optional[str] = None,
-    kb_id: Optional[str] = None,
+    tenant_id: str | None = None,
+    kb_id: str | None = None,
 ):
     query_filter = build_kb_filter(tenant_id=tenant_id or "", kb_id=kb_id or "")
 
@@ -557,8 +556,8 @@ def hybrid_search_with_rerank(
     recall_top_k=20,
     rerank_top_k=5,
     *,
-    tenant_id: Optional[str] = None,
-    kb_id: Optional[str] = None,
+    tenant_id: str | None = None,
+    kb_id: str | None = None,
 ):
     """
     完整检索流程：

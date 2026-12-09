@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -16,7 +16,7 @@ class SourceResponse(BaseModel):
     chunk_id: str
     document_id: str
     content: str
-    score: Optional[float] = None
+    score: float | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -24,4 +24,4 @@ class RagAskResponse(BaseModel):
     answer: str
     question: str
     sources: list[SourceResponse]
-    request_id: Optional[str] = None
+    request_id: str | None = None

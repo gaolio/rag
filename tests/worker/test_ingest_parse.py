@@ -22,8 +22,6 @@ def _make_pdf_bytes(text: str) -> bytes:
         DecodedStreamObject,
         DictionaryObject,
         NameObject,
-        NumberObject,
-        ArrayObject,
     )
 
     page = writer.pages[0]

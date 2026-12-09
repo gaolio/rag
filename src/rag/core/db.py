@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 from collections.abc import Generator
-from typing import Optional
 
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine
@@ -11,7 +10,7 @@ from sqlmodel import Session, SQLModel, create_engine
 from rag.core.models import entities as _entities  # noqa: F401
 from rag.utils.config import Config
 
-_engine: Optional[Engine] = None
+_engine: Engine | None = None
 
 
 def _database_url() -> str:
@@ -31,7 +30,7 @@ def get_engine(force_new: bool = False) -> Engine:
     return _engine
 
 
-def init_db(engine: Optional[Engine] = None) -> None:
+def init_db(engine: Engine | None = None) -> None:
     """Create all tables if they do not exist."""
     eng = engine or get_engine()
     SQLModel.metadata.create_all(eng)

@@ -1,7 +1,6 @@
 from FlagEmbedding import FlagReranker
 from langchain_core.documents import Document
 
-
 # =========================
 # 1. 模型配置
 # =========================

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 
 from pydantic import BaseModel
 
@@ -13,10 +12,10 @@ class DocumentRead(BaseModel):
     title: str
     source_type: str
     storage_path: str
-    content_type: Optional[str] = None
-    checksum: Optional[str] = None
+    content_type: str | None = None
+    checksum: str | None = None
     version: int
     status: str
-    error_message: Optional[str] = None
+    error_message: str | None = None
     created_at: datetime
     updated_at: datetime

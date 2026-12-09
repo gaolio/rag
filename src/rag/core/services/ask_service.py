@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any, Optional
+from typing import Any
 
 from langchain_core.documents import Document
 
@@ -111,7 +111,7 @@ def _source_from_doc(doc: Document, citation_id: str) -> dict[str, Any]:
     return source
 
 
-def _usage_details(usage: Any) -> Optional[dict[str, int]]:
+def _usage_details(usage: Any) -> dict[str, int] | None:
     """Map provider usage dict to Langfuse usage_details (input/output)."""
     if not isinstance(usage, dict):
         return None
@@ -136,9 +136,9 @@ def ask(
     tenant_id: str,
     kb_id: str,
     top_k: int = 5,
-    llm: Optional[Any] = None,
-    token_budget: Optional[int] = None,
-    request_id: Optional[str] = None,
+    llm: Any | None = None,
+    token_budget: int | None = None,
+    request_id: str | None = None,
 ) -> dict[str, Any]:
     """Retrieve, build cited prompt, call LLM, return answer + sources."""
     request_id = request_id or str(uuid.uuid4())

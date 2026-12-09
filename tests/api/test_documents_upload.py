@@ -8,7 +8,7 @@ from sqlmodel import Session, select
 
 from rag.core.auth.api_key import hash_api_key, key_prefix
 from rag.core.db import get_engine, init_db
-from rag.core.models.entities import ApiKey, Job, KnowledgeBase, Tenant
+from rag.core.models.entities import ApiKey, Job, Tenant
 from rag.main import app
 from rag.utils.config import Config
 

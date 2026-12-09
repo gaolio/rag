@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
-from typing import Any, Optional
+from typing import Any
 
 from rag.core.llm.base import GenerateResult, LLMProvider
 from rag.utils.config import Config
@@ -13,9 +13,9 @@ class OpenAICompatibleProvider(LLMProvider):
     def __init__(
         self,
         *,
-        api_key: Optional[str] = None,
-        base_url: Optional[str] = None,
-        default_model: Optional[str] = None,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        default_model: str | None = None,
     ) -> None:
         self.api_key = api_key if api_key is not None else Config.OPENAI_API_KEY
         self.base_url = (base_url or Config.OPENAI_BASE_URL).rstrip("/")
@@ -25,7 +25,7 @@ class OpenAICompatibleProvider(LLMProvider):
         self,
         messages: list[dict[str, str]],
         *,
-        model: Optional[str] = None,
+        model: str | None = None,
         temperature: float = 0.2,
     ) -> GenerateResult:
         url = f"{self.base_url}/chat/completions"

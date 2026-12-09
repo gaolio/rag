@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import Optional
-
 import ollama
 
 from rag.core.llm.base import GenerateResult, LLMProvider
@@ -12,8 +10,8 @@ class OllamaProvider(LLMProvider):
     def __init__(
         self,
         *,
-        base_url: Optional[str] = None,
-        default_model: Optional[str] = None,
+        base_url: str | None = None,
+        default_model: str | None = None,
     ) -> None:
         self.base_url = base_url or Config.OLLAMA_BASE_URL
         self.default_model = default_model or Config.OLLAMA_MODEL
@@ -23,7 +21,7 @@ class OllamaProvider(LLMProvider):
         self,
         messages: list[dict[str, str]],
         *,
-        model: Optional[str] = None,
+        model: str | None = None,
         temperature: float = 0.2,
     ) -> GenerateResult:
         response = self._client.chat(

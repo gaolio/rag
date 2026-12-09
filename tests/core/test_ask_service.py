@@ -3,7 +3,6 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-import pytest
 from langchain_core.documents import Document
 
 from rag.core.services import ask_service

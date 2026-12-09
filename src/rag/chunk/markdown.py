@@ -17,7 +17,7 @@ def load_markdown_file(path: Path) -> str:
         return path.read_text(encoding="gbk")
 
 
-def load_markdown_files(directory: Path = None) -> list[tuple[Path, str]]:
+def load_markdown_files(directory: Path | None = None) -> list[tuple[Path, str]]:
     """
     Load all markdown files from the given directory.
     """

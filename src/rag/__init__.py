@@ -1,5 +1,5 @@
 from rag.chunk.markdown import load_markdown_files, split_markdown_content
-from rag.store.vector_store import save_to_vector_store, hybrid_search_with_rerank
+from rag.store.vector_store import hybrid_search_with_rerank, save_to_vector_store
 
 
 def get_chunks():

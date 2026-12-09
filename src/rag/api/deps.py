@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Annotated, Optional
+from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -16,7 +16,7 @@ _bearer = HTTPBearer(auto_error=False)
 def get_current_tenant(
     session: Annotated[Session, Depends(get_session)],
     credentials: Annotated[
-        Optional[HTTPAuthorizationCredentials], Depends(_bearer)
+        HTTPAuthorizationCredentials | None, Depends(_bearer)
     ],
 ) -> Tenant:
     """Resolve tenant from `Authorization: Bearer <api_key>` or raise 401."""

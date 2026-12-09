@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from sqlmodel import Field, SQLModel
 
@@ -12,7 +11,7 @@ def _uuid_str() -> str:
 
 
 def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Tenant(SQLModel, table=True):
@@ -42,7 +41,7 @@ class KnowledgeBase(SQLModel, table=True):
     id: str = Field(default_factory=_uuid_str, primary_key=True)
     tenant_id: str = Field(index=True)
     name: str
-    description: Optional[str] = Field(default=None)
+    description: str | None = Field(default=None)
     status: str = Field(default="active")
     created_at: datetime = Field(default_factory=_utcnow)
 
@@ -56,11 +55,11 @@ class Document(SQLModel, table=True):
     title: str
     source_type: str = Field(default="upload")
     storage_path: str
-    content_type: Optional[str] = Field(default=None)
-    checksum: Optional[str] = Field(default=None)
+    content_type: str | None = Field(default=None)
+    checksum: str | None = Field(default=None)
     version: int = Field(default=1)
     status: str = Field(default="pending")  # pending|indexing|ready|failed|deleted
-    error_message: Optional[str] = Field(default=None)
+    error_message: str | None = Field(default=None)
     created_at: datetime = Field(default_factory=_utcnow)
     updated_at: datetime = Field(default_factory=_utcnow)
 
@@ -71,12 +70,12 @@ class Job(SQLModel, table=True):
     id: str = Field(default_factory=_uuid_str, primary_key=True)
     tenant_id: str = Field(index=True)
     type: str  # ingest|reindex|delete
-    document_id: Optional[str] = Field(default=None, index=True)
+    document_id: str | None = Field(default=None, index=True)
     status: str = Field(default="pending")  # pending|running|succeeded|failed
     progress: int = Field(default=0)  # 0-100
-    stage: Optional[str] = Field(default=None)
+    stage: str | None = Field(default=None)
     attempts: int = Field(default=0)
-    celery_task_id: Optional[str] = Field(default=None)
-    error: Optional[str] = Field(default=None)
+    celery_task_id: str | None = Field(default=None)
+    error: str | None = Field(default=None)
     created_at: datetime = Field(default_factory=_utcnow)
     updated_at: datetime = Field(default_factory=_utcnow)

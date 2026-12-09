@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
-from typing import Optional
 
 from sqlmodel import Session, select
 
@@ -18,7 +17,7 @@ def _pepper() -> str:
 
 def hash_api_key(raw_key: str) -> str:
     """Return SHA256 hex digest of pepper + raw key."""
-    material = f"{_pepper()}{raw_key}".encode("utf-8")
+    material = f"{_pepper()}{raw_key}".encode()
     return hashlib.sha256(material).hexdigest()
 
 
@@ -32,7 +31,7 @@ def key_prefix(raw_key: str, length: int = 8) -> str:
     return raw_key[:length]
 
 
-def resolve_tenant(session: Session, raw_key: str) -> Optional[Tenant]:
+def resolve_tenant(session: Session, raw_key: str) -> Tenant | None:
     """Look up active tenant by raw API key; return None if invalid."""
     if not raw_key:
         return None
