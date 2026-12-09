@@ -9,6 +9,14 @@ from langchain_text_splitters import (
 from rag.utils.config import Config
 
 
+def load_markdown_file(path: Path) -> str:
+    """Load a single markdown file as text (utf-8, fallback gbk)."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return path.read_text(encoding="gbk")
+
+
 def load_markdown_files(directory: Path = None) -> list[tuple[Path, str]]:
     """
     Load all markdown files from the given directory.
@@ -20,11 +28,7 @@ def load_markdown_files(directory: Path = None) -> list[tuple[Path, str]]:
         raise FileNotFoundError(f"知识库目录不存在: {target_dir}")
 
     for md_file in sorted(target_dir.glob("*.md")):
-        try:
-            content = md_file.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            content = md_file.read_text(encoding="gbk")
-        files.append((md_file, content))
+        files.append((md_file, load_markdown_file(md_file)))
     return files
 
 
