@@ -32,9 +32,35 @@ class Config:
     )  # 或 "BAAI/bge-m3"
     EMBEDDING_DEVICE = os.getenv("EMBEDDING_DEVICE", "cpu")  # cpu 或 cuda
 
-    # 向量数据库配置 (以 Chroma 为例)
+    # 向量数据库配置 (Chroma — deprecated; prefer Qdrant)
     VECTOR_STORE_PATH = Path(os.getenv("VECTOR_STORE_PATH", "data/vector_store"))
     COLLECTION_NAME = os.getenv("COLLECTION_NAME", "rag_knowledge")
+
+    # Database
+    DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./data/app.db")
+
+    # Redis / Celery
+    REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+
+    # Qdrant
+    QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
+    QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "rag_chunks")
+
+    # Uploads
+    UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "data/uploads"))
+
+    # LLM
+    LLM_PROVIDER = os.getenv("LLM_PROVIDER", "ollama")
+    OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+    OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
+
+    # Langfuse (optional observability)
+    LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY", "")
+    LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY", "")
+    LANGFUSE_HOST = os.getenv("LANGFUSE_HOST", "https://cloud.langfuse.com")
+
+    # API key hashing (optional)
+    API_KEY_HASH_PEPPER = os.getenv("API_KEY_HASH_PEPPER", "")
 
     @staticmethod
     def resolve_path(path: Path) -> Path:
