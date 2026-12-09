@@ -1,0 +1,147 @@
+from __future__ import annotations
+
+from typing import Any, Optional
+
+from langchain_core.documents import Document
+
+from rag.core.llm.factory import get_llm_provider
+from rag.store.vector_store import hybrid_search_with_rerank
+
+# Rough char→token estimate for budget trimming (no tokenizer dependency).
+_CHARS_PER_TOKEN = 4
+CONTEXT_TOKEN_BUDGET = 3000
+
+_SYSTEM_PROMPT = (
+    "You are a helpful RAG assistant. Answer the user using only the provided "
+    "context snippets. Cite evidence with bracket markers like [1], [2] that "
+    "match the snippet numbers. If the context is insufficient, say you do not "
+    "know."
+)
+
+
+def estimate_tokens(text: str) -> int:
+    if not text:
+        return 0
+    return max(1, (len(text) + _CHARS_PER_TOKEN - 1) // _CHARS_PER_TOKEN)
+
+
+def _doc_score(doc: Document) -> float:
+    meta = doc.metadata or {}
+    score = meta.get("score")
+    if score is None:
+        score = meta.get("rerank_score")
+    try:
+        return float(score)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def trim_documents_to_budget(
+    documents: list[Document],
+    *,
+    budget_tokens: int = CONTEXT_TOKEN_BUDGET,
+    question: str = "",
+) -> list[Document]:
+    """Keep highest-score chunks that fit under the token budget.
+
+    Drops lowest-score / trailing chunks when over budget.
+    """
+    if not documents:
+        return []
+
+    # Reserve space for system + question framing.
+    overhead = estimate_tokens(_SYSTEM_PROMPT) + estimate_tokens(question) + 64
+    remaining = max(0, budget_tokens - overhead)
+
+    ranked = sorted(documents, key=_doc_score, reverse=True)
+    kept: list[Document] = []
+    used = 0
+    for doc in ranked:
+        cost = estimate_tokens(f"[{len(kept) + 1}] {doc.page_content}")
+        if kept and used + cost > remaining:
+            continue
+        if not kept and cost > remaining:
+            # Always keep at least one chunk (truncated later in prompt if needed).
+            kept.append(doc)
+            used += min(cost, remaining)
+            break
+        kept.append(doc)
+        used += cost
+
+    # Restore original retrieval order among kept docs for stable citation ids.
+    kept_ids = {id(d) for d in kept}
+    return [d for d in documents if id(d) in kept_ids]
+
+
+def build_context_prompt(documents: list[Document], question: str) -> list[dict[str, str]]:
+    parts: list[str] = []
+    for idx, doc in enumerate(documents, start=1):
+        parts.append(f"[{idx}] {doc.page_content}")
+    context = "\n\n".join(parts) if parts else "(no context)"
+    user_content = (
+        f"Context:\n{context}\n\n"
+        f"Question: {question}\n\n"
+        "Answer with citations like [1] where appropriate."
+    )
+    return [
+        {"role": "system", "content": _SYSTEM_PROMPT},
+        {"role": "user", "content": user_content},
+    ]
+
+
+def _source_from_doc(doc: Document, citation_id: str) -> dict[str, Any]:
+    meta = dict(doc.metadata or {})
+    document_id = str(meta.get("document_id") or "")
+    chunk_id = str(meta.get("chunk_id") or "")
+    score = meta.get("score", meta.get("rerank_score"))
+    source: dict[str, Any] = {
+        "citation_id": citation_id,
+        "document_id": document_id,
+        "chunk_id": chunk_id,
+        "content": doc.page_content,
+        "metadata": meta,
+    }
+    if score is not None:
+        try:
+            source["score"] = float(score)
+        except (TypeError, ValueError):
+            pass
+    return source
+
+
+def ask(
+    *,
+    question: str,
+    tenant_id: str,
+    kb_id: str,
+    top_k: int = 5,
+    llm: Optional[Any] = None,
+    token_budget: Optional[int] = None,
+) -> dict[str, Any]:
+    """Retrieve, build cited prompt, call LLM, return answer + sources."""
+    documents = hybrid_search_with_rerank(
+        query=question,
+        recall_top_k=max(20, top_k * 4),
+        rerank_top_k=top_k,
+        tenant_id=tenant_id,
+        kb_id=kb_id,
+    )
+    budget = CONTEXT_TOKEN_BUDGET if token_budget is None else token_budget
+    trimmed = trim_documents_to_budget(
+        documents,
+        budget_tokens=budget,
+        question=question,
+    )
+    messages = build_context_prompt(trimmed, question)
+    provider = llm or get_llm_provider()
+    result = provider.generate(messages, temperature=0.2)
+    sources = [
+        _source_from_doc(doc, str(idx))
+        for idx, doc in enumerate(trimmed, start=1)
+    ]
+    return {
+        "answer": result["text"],
+        "question": question,
+        "sources": sources,
+        "usage": result.get("usage"),
+    }
