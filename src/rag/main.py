@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from rag.api.documents import documents_router, kb_documents_router
+from rag.api.jobs import router as jobs_router
 from rag.api.knowledge_bases import router as knowledge_bases_router
 from rag.core.db import init_db
 
@@ -34,6 +35,7 @@ app = FastAPI(
 app.include_router(knowledge_bases_router)
 app.include_router(kb_documents_router)
 app.include_router(documents_router)
+app.include_router(jobs_router)
 
 
 @app.get("/health")

@@ -51,3 +51,31 @@ def get_document(
         tenant_id=tenant.id,
         doc_id=doc_id,
     )
+
+
+@documents_router.post("/{doc_id}/reupload", response_model=DocumentRead)
+def reupload_document(
+    doc_id: str,
+    tenant: Annotated[Tenant, Depends(get_current_tenant)],
+    session: Annotated[Session, Depends(get_session)],
+    file: Annotated[UploadFile, File(...)],
+) -> Document:
+    return document_service.reupload_document(
+        session,
+        tenant_id=tenant.id,
+        doc_id=doc_id,
+        file=file,
+    )
+
+
+@documents_router.delete("/{doc_id}", response_model=DocumentRead)
+def delete_document(
+    doc_id: str,
+    tenant: Annotated[Tenant, Depends(get_current_tenant)],
+    session: Annotated[Session, Depends(get_session)],
+) -> Document:
+    return document_service.soft_delete_document(
+        session,
+        tenant_id=tenant.id,
+        doc_id=doc_id,
+    )

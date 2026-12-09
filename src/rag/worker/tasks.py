@@ -7,6 +7,7 @@ from sqlmodel import Session
 from rag.core.db import get_engine
 from rag.core.models.entities import Document, Job
 from rag.core.services.ingest_service import run_ingest
+from rag.store.vector_store import delete_document_points
 from rag.worker.celery_app import celery_app
 
 
@@ -67,5 +68,50 @@ def ingest_document(self, job_id: str) -> None:
                         document.error_message = str(exc)
                         document.updated_at = _utcnow()
                         session.add(document)
+                session.commit()
+            raise
+
+
+@celery_app.task(bind=True, name="rag.worker.tasks.delete_document")
+def delete_document(self, job_id: str) -> None:
+    """Remove Qdrant points for a soft-deleted document, then mark job succeeded."""
+    with Session(get_engine()) as session:
+        job = session.get(Job, job_id)
+        if job is None:
+            return
+
+        job.status = "running"
+        job.progress = 10
+        job.stage = "delete_points"
+        job.attempts = (job.attempts or 0) + 1
+        job.celery_task_id = getattr(self.request, "id", None)
+        job.updated_at = _utcnow()
+        session.add(job)
+        session.commit()
+
+        try:
+            if not job.document_id:
+                raise ValueError("delete job missing document_id")
+
+            delete_document_points(job.document_id)
+
+            job = session.get(Job, job_id)
+            if job is None:
+                return
+
+            job.status = "succeeded"
+            job.progress = 100
+            job.stage = "done"
+            job.error = None
+            job.updated_at = _utcnow()
+            session.add(job)
+            session.commit()
+        except Exception as exc:
+            job = session.get(Job, job_id)
+            if job is not None:
+                job.status = "failed"
+                job.error = str(exc)
+                job.updated_at = _utcnow()
+                session.add(job)
                 session.commit()
             raise

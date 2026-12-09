@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import HTTPException, UploadFile, status
@@ -9,13 +10,17 @@ from sqlmodel import Session, select
 
 from rag.core.models.entities import Document, Job, KnowledgeBase
 from rag.utils.config import Config
-from rag.worker.tasks import ingest_document
+from rag.worker.tasks import delete_document, ingest_document
 
 _ALLOWED_EXTENSIONS = {".md", ".pdf"}
 _CONTENT_TYPES = {
     ".md": "text/markdown",
     ".pdf": "application/pdf",
 }
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def _extension(filename: str) -> str:
@@ -39,6 +44,36 @@ def _require_kb_for_tenant(
     return kb
 
 
+def _read_upload(file: UploadFile) -> tuple[bytes, str, str, str | None]:
+    filename = file.filename or ""
+    ext = _extension(filename)
+    if ext not in _ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only .md and .pdf files are allowed",
+        )
+    data = file.file.read()
+    safe_name = Path(filename).name
+    content_type = file.content_type or _CONTENT_TYPES.get(ext)
+    return data, safe_name, ext, content_type
+
+
+def _store_file(
+    *,
+    tenant_id: str,
+    kb_id: str,
+    doc_id: str,
+    safe_name: str,
+    data: bytes,
+) -> str:
+    rel_dir = Path(tenant_id) / kb_id / doc_id
+    dest_dir = Config.resolve_path(Config.UPLOAD_DIR) / rel_dir
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest_path = dest_dir / safe_name
+    dest_path.write_bytes(data)
+    return str(rel_dir / safe_name)
+
+
 def upload_document(
     session: Session,
     *,
@@ -49,27 +84,16 @@ def upload_document(
     """Save upload under UPLOAD_DIR, create pending Document + ingest Job."""
     _require_kb_for_tenant(session, kb_id=kb_id, tenant_id=tenant_id)
 
-    filename = file.filename or ""
-    ext = _extension(filename)
-    if ext not in _ALLOWED_EXTENSIONS:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only .md and .pdf files are allowed",
-        )
-
-    data = file.file.read()
+    data, safe_name, _ext, content_type = _read_upload(file)
     checksum = hashlib.sha256(data).hexdigest()
     doc_id = str(uuid.uuid4())
-    safe_name = Path(filename).name
-
-    rel_dir = Path(tenant_id) / kb_id / doc_id
-    dest_dir = Config.resolve_path(Config.UPLOAD_DIR) / rel_dir
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    dest_path = dest_dir / safe_name
-    dest_path.write_bytes(data)
-
-    storage_path = str(rel_dir / safe_name)
-    content_type = file.content_type or _CONTENT_TYPES.get(ext)
+    storage_path = _store_file(
+        tenant_id=tenant_id,
+        kb_id=kb_id,
+        doc_id=doc_id,
+        safe_name=safe_name,
+        data=data,
+    )
 
     document = Document(
         id=doc_id,
@@ -115,3 +139,98 @@ def get_document(
             detail="Document not found",
         )
     return document
+
+
+def reupload_document(
+    session: Session,
+    *,
+    tenant_id: str,
+    doc_id: str,
+    file: UploadFile,
+) -> Document:
+    """Bump version, replace file, enqueue a new ingest job. 409 if indexing."""
+    document = get_document(session, tenant_id=tenant_id, doc_id=doc_id)
+    if document.status == "indexing":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Document is currently indexing",
+        )
+    if document.status == "deleted":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found",
+        )
+
+    data, safe_name, _ext, content_type = _read_upload(file)
+    checksum = hashlib.sha256(data).hexdigest()
+    storage_path = _store_file(
+        tenant_id=document.tenant_id,
+        kb_id=document.kb_id,
+        doc_id=document.id,
+        safe_name=safe_name,
+        data=data,
+    )
+
+    document.version = (document.version or 1) + 1
+    document.title = safe_name
+    document.storage_path = storage_path
+    document.content_type = content_type
+    document.checksum = checksum
+    document.status = "pending"
+    document.error_message = None
+    document.updated_at = _utcnow()
+
+    job = Job(
+        tenant_id=tenant_id,
+        type="ingest",
+        document_id=document.id,
+        status="pending",
+        progress=0,
+        celery_task_id=None,
+    )
+    session.add(document)
+    session.add(job)
+    session.commit()
+    session.refresh(document)
+    session.refresh(job)
+    ingest_document.delay(job.id)
+    return document
+
+
+def soft_delete_document(
+    session: Session, *, tenant_id: str, doc_id: str
+) -> Document:
+    """Mark document deleted and enqueue vector cleanup job."""
+    document = get_document(session, tenant_id=tenant_id, doc_id=doc_id)
+    if document.status == "deleted":
+        return document
+
+    document.status = "deleted"
+    document.updated_at = _utcnow()
+    job = Job(
+        tenant_id=tenant_id,
+        type="delete",
+        document_id=document.id,
+        status="pending",
+        progress=0,
+        celery_task_id=None,
+    )
+    session.add(document)
+    session.add(job)
+    session.commit()
+    session.refresh(document)
+    session.refresh(job)
+    delete_document.delay(job.id)
+    return document
+
+
+def get_job(session: Session, *, tenant_id: str, job_id: str) -> Job:
+    job = session.exec(
+        select(Job).where(Job.id == job_id, Job.tenant_id == tenant_id)
+    ).first()
+    if job is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found",
+        )
+    return job
