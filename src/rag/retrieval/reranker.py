@@ -55,6 +55,18 @@ def rerank_documents(
     batch_size: int = 8,
     score_threshold: float = 0.5,
 ):
+    """用 BGE Reranker 对召回文档打分并返回 Top-K。
+
+    Args:
+        query: 用户查询。
+        documents: 召回文档列表。
+        top_k: 返回条数。
+        batch_size: 打分批大小。
+        score_threshold: 低于该分的文档丢弃。
+
+    Returns:
+        按 rerank_score 降序的文档列表。
+    """
     if not documents:
         print("没有文档需要重排")
         return []

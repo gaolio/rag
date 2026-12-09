@@ -1,3 +1,5 @@
+"""FastAPI 应用入口：挂载路由并初始化数据库。"""
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -11,6 +13,11 @@ from rag.core.db import init_db
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    """应用生命周期：启动时初始化数据库表。
+
+    Args:
+        _app: FastAPI 应用实例（未使用）。
+    """
     init_db()
     yield
 
@@ -41,4 +48,5 @@ app.include_router(jobs_router)
 
 @app.get("/health")
 def health():
+    """健康检查接口，返回服务存活状态。"""
     return {"message": "OK"}

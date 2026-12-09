@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 
 class DocumentRead(BaseModel):
+    """文档详情响应模型。"""
     id: str
     tenant_id: str
     kb_id: str

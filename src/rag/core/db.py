@@ -14,12 +14,12 @@ _engine: Engine | None = None
 
 
 def _database_url() -> str:
-    """Read DATABASE_URL fresh (supports test monkeypatch + force_new)."""
+    """读取 DATABASE_URL（支持测试 monkeypatch 与强制重建）。"""
     return os.getenv("DATABASE_URL", Config.DATABASE_URL)
 
 
 def get_engine(force_new: bool = False) -> Engine:
-    """Return a shared SQLAlchemy engine, optionally recreating it."""
+    """返回共享 SQLAlchemy Engine，可按需强制重建。"""
     global _engine
     if _engine is not None and not force_new:
         return _engine
@@ -31,12 +31,12 @@ def get_engine(force_new: bool = False) -> Engine:
 
 
 def init_db(engine: Engine | None = None) -> None:
-    """Create all tables if they do not exist."""
+    """若不存在则创建全部数据库表。"""
     eng = engine or get_engine()
     SQLModel.metadata.create_all(eng)
 
 
 def get_session() -> Generator[Session, None, None]:
-    """Yield a DB session (FastAPI dependency style)."""
+    """产出数据库会话（FastAPI 依赖注入风格）。"""
     with Session(get_engine()) as session:
         yield session

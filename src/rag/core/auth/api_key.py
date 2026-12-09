@@ -11,28 +11,28 @@ from rag.utils.config import Config
 
 
 def _pepper() -> str:
-    """Read pepper at call time so tests can monkeypatch env."""
+    """运行时读取 API Key 哈希 pepper，便于测试 monkeypatch。"""
     return os.getenv("API_KEY_HASH_PEPPER", Config.API_KEY_HASH_PEPPER)
 
 
 def hash_api_key(raw_key: str) -> str:
-    """Return SHA256 hex digest of pepper + raw key."""
+    """计算 pepper + 原始 Key 的 SHA256 十六进制摘要。"""
     material = f"{_pepper()}{raw_key}".encode()
     return hashlib.sha256(material).hexdigest()
 
 
 def verify_api_key(raw_key: str, key_hash: str) -> bool:
-    """Constant-time compare of hash_api_key(raw_key) against stored hash."""
+    """常量时间比较原始 Key 哈希与库中存储值。"""
     return hmac.compare_digest(hash_api_key(raw_key), key_hash)
 
 
 def key_prefix(raw_key: str, length: int = 8) -> str:
-    """First N characters of the raw key for display."""
+    """截取原始 Key 前 N 位，用于展示前缀。"""
     return raw_key[:length]
 
 
 def resolve_tenant(session: Session, raw_key: str) -> Tenant | None:
-    """Look up active tenant by raw API key; return None if invalid."""
+    """根据原始 API Key 查找活跃租户；无效则返回 None。"""
     if not raw_key:
         return None
 

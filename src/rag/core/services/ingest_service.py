@@ -17,10 +17,12 @@ _PDF_TYPES = {"application/pdf"}
 
 
 def _utcnow() -> datetime:
+    """返回当前 UTC 时间。"""
     return datetime.now(UTC)
 
 
 def _resolve_storage_path(storage_path: str) -> Path:
+    """将相对 storage_path 解析为 UPLOAD_DIR 下的绝对路径。"""
     return Config.resolve_path(Config.UPLOAD_DIR) / storage_path
 
 
@@ -31,6 +33,7 @@ def _update_job(
     stage: str,
     progress: int,
 ) -> None:
+    """更新 Job 的 stage/progress 并提交。"""
     job.stage = stage
     job.progress = progress
     job.updated_at = _utcnow()
@@ -40,6 +43,7 @@ def _update_job(
 
 
 def _guess_kind(document: Document) -> str:
+    """根据 content_type 或后缀判断文档类型（md/pdf）。"""
     ct = (document.content_type or "").lower().strip()
     path = Path(document.storage_path)
     suffix = path.suffix.lower()
@@ -59,6 +63,7 @@ def _guess_kind(document: Document) -> str:
 
 
 def _parse_and_split(document: Document) -> list[LCDocument]:
+    """读取文档文件并切分为 LangChain Document 列表。"""
     path = _resolve_storage_path(document.storage_path)
     if not path.exists():
         raise FileNotFoundError(f"Document file not found: {path}")
@@ -78,7 +83,7 @@ def _enrich_chunks_for_document(
     chunks: list[LCDocument],
     document: Document,
 ) -> list[LCDocument]:
-    """Attach tenant/kb/document/version/chunk identity for vector upsert."""
+    """为 chunk 附加 tenant/kb/document/version/chunk 身份元数据。"""
     enriched: list[LCDocument] = []
     for index, chunk in enumerate(chunks):
         meta = dict(chunk.metadata or {})
@@ -99,7 +104,7 @@ def _enrich_chunks_for_document(
 
 
 def run_parse_split(session: Session, job_id: str) -> list[LCDocument]:
-    """Load document for job, parse + split, update job stages. No vector upsert."""
+    """加载 Job 对应文档并完成解析切分，更新阶段；不做向量写入。"""
     job = session.get(Job, job_id)
     if job is None:
         raise ValueError(f"Job not found: {job_id}")
@@ -126,7 +131,7 @@ def run_parse_split(session: Session, job_id: str) -> list[LCDocument]:
 
 
 def run_ingest(session: Session, job_id: str) -> list[LCDocument]:
-    """Parse/split then embed+upsert+purge old versions for the job's document."""
+    """解析切分后执行嵌入、upsert，并清理旧版本向量。"""
     chunks = run_parse_split(session, job_id)
 
     job = session.get(Job, job_id)

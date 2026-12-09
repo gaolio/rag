@@ -10,7 +10,7 @@ from rag.utils.config import Config
 
 
 def load_markdown_file(path: Path) -> str:
-    """Load a single markdown file as text (utf-8, fallback gbk)."""
+    """读取单个 Markdown 文件（utf-8，失败则回退 gbk）。"""
     try:
         return path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
@@ -18,8 +18,13 @@ def load_markdown_file(path: Path) -> str:
 
 
 def load_markdown_files(directory: Path | None = None) -> list[tuple[Path, str]]:
-    """
-    Load all markdown files from the given directory.
+    """加载目录下全部 Markdown 文件。
+
+    Args:
+        directory: 目标目录；默认使用 Config.KNOWLEDGE_DIR。
+
+    Returns:
+        (路径, 文本) 列表。
     """
     files = []
     target_dir = Config.resolve_path(directory or Config.KNOWLEDGE_DIR)
@@ -33,9 +38,7 @@ def load_markdown_files(directory: Path | None = None) -> list[tuple[Path, str]]
 
 
 def split_markdown_content(text: str) -> list[Document]:
-    """
-    Split the markdown content into chunks.
-    """
+    """将 Markdown 文本按标题与长度切分为 Document 列表。"""
     md_splitter = MarkdownHeaderTextSplitter(
         headers_to_split_on=Config.HEADERS_TO_SPLIT_ON,
         strip_headers=False,

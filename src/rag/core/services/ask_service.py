@@ -22,12 +22,14 @@ _SYSTEM_PROMPT = (
 
 
 def estimate_tokens(text: str) -> int:
+    """按字符数粗略估算 token 数（约 4 字/token）。"""
     if not text:
         return 0
     return max(1, (len(text) + _CHARS_PER_TOKEN - 1) // _CHARS_PER_TOKEN)
 
 
 def _doc_score(doc: Document) -> float:
+    """从文档 metadata 读取 score / rerank_score。"""
     meta = doc.metadata or {}
     score = meta.get("score")
     if score is None:
@@ -44,9 +46,9 @@ def trim_documents_to_budget(
     budget_tokens: int = CONTEXT_TOKEN_BUDGET,
     question: str = "",
 ) -> list[Document]:
-    """Keep highest-score chunks that fit under the token budget.
+    """按分数优先裁剪文档，使其落在 token 预算内。
 
-    Drops lowest-score / trailing chunks when over budget.
+    超预算时丢弃低分/靠后的块。
     """
     if not documents:
         return []
@@ -76,6 +78,7 @@ def trim_documents_to_budget(
 
 
 def build_context_prompt(documents: list[Document], question: str) -> list[dict[str, str]]:
+    """将检索文档与问题组装为带引用编号的 chat messages。"""
     parts: list[str] = []
     for idx, doc in enumerate(documents, start=1):
         parts.append(f"[{idx}] {doc.page_content}")
@@ -92,6 +95,7 @@ def build_context_prompt(documents: list[Document], question: str) -> list[dict[
 
 
 def _source_from_doc(doc: Document, citation_id: str) -> dict[str, Any]:
+    """把 Document 转为 API 用的 source 字典。"""
     meta = dict(doc.metadata or {})
     document_id = str(meta.get("document_id") or "")
     chunk_id = str(meta.get("chunk_id") or "")
@@ -112,7 +116,7 @@ def _source_from_doc(doc: Document, citation_id: str) -> dict[str, Any]:
 
 
 def _usage_details(usage: Any) -> dict[str, int] | None:
-    """Map provider usage dict to Langfuse usage_details (input/output)."""
+    """将提供商用量字段映射为 Langfuse 的 input/output。"""
     if not isinstance(usage, dict):
         return None
     details: dict[str, int] = {}
@@ -140,7 +144,7 @@ def ask(
     token_budget: int | None = None,
     request_id: str | None = None,
 ) -> dict[str, Any]:
-    """Retrieve, build cited prompt, call LLM, return answer + sources."""
+    """检索、组装带引用 prompt、调用 LLM，返回答案与来源。"""
     request_id = request_id or str(uuid.uuid4())
     tracer = get_tracer()
     metadata = {

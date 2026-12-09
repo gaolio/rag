@@ -1,1 +1,1 @@
-"""Celery worker package for background ingest and related jobs."""
+"""Celery Worker 包：后台入库及相关任务。"""

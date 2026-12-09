@@ -10,6 +10,7 @@ from rag.utils.config import Config
 
 
 class OpenAICompatibleProvider(LLMProvider):
+    """OpenAI 兼容 HTTP API 的 LLM 提供商。"""
     def __init__(
         self,
         *,
@@ -17,6 +18,7 @@ class OpenAICompatibleProvider(LLMProvider):
         base_url: str | None = None,
         default_model: str | None = None,
     ) -> None:
+        """初始化 API Key、Base URL 与默认模型。"""
         self.api_key = api_key if api_key is not None else Config.OPENAI_API_KEY
         self.base_url = (base_url or Config.OPENAI_BASE_URL).rstrip("/")
         self.default_model = default_model or Config.OPENAI_MODEL
@@ -28,6 +30,7 @@ class OpenAICompatibleProvider(LLMProvider):
         model: str | None = None,
         temperature: float = 0.2,
     ) -> GenerateResult:
+        """调用 /chat/completions 生成回复。"""
         url = f"{self.base_url}/chat/completions"
         payload = {
             "model": model or self.default_model,

@@ -19,7 +19,15 @@ def get_current_tenant(
         HTTPAuthorizationCredentials | None, Depends(_bearer)
     ],
 ) -> Tenant:
-    """Resolve tenant from `Authorization: Bearer <api_key>` or raise 401."""
+    """从 `Authorization: Bearer <api_key>` 解析当前租户，失败则 401。
+
+    Args:
+        session: 数据库会话。
+        credentials: Bearer 凭证，可能为空。
+
+    Returns:
+        已认证的租户实体。
+    """
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

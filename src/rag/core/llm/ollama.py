@@ -7,12 +7,14 @@ from rag.utils.config import Config
 
 
 class OllamaProvider(LLMProvider):
+    """基于本地/远程 Ollama 的 LLM 提供商。"""
     def __init__(
         self,
         *,
         base_url: str | None = None,
         default_model: str | None = None,
     ) -> None:
+        """初始化 Ollama 客户端与默认模型。"""
         self.base_url = base_url or Config.OLLAMA_BASE_URL
         self.default_model = default_model or Config.OLLAMA_MODEL
         self._client = ollama.Client(host=self.base_url)
@@ -24,6 +26,7 @@ class OllamaProvider(LLMProvider):
         model: str | None = None,
         temperature: float = 0.2,
     ) -> GenerateResult:
+        """调用 Ollama chat 接口生成回复。"""
         response = self._client.chat(
             model=model or self.default_model,
             messages=messages,

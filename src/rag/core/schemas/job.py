@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 
 class JobRead(BaseModel):
+    """异步任务详情响应模型。"""
     id: str
     tenant_id: str
     type: str

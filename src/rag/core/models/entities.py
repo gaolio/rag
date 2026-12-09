@@ -7,14 +7,17 @@ from sqlmodel import Field, SQLModel
 
 
 def _uuid_str() -> str:
+    """生成 UUID 字符串主键。"""
     return str(uuid.uuid4())
 
 
 def _utcnow() -> datetime:
+    """返回当前 UTC 时间。"""
     return datetime.now(UTC)
 
 
 class Tenant(SQLModel, table=True):
+    """租户表实体。"""
     __tablename__ = "tenants"
 
     id: str = Field(default_factory=_uuid_str, primary_key=True)
@@ -24,6 +27,7 @@ class Tenant(SQLModel, table=True):
 
 
 class ApiKey(SQLModel, table=True):
+    """API Key 表实体（仅存哈希与前缀）。"""
     __tablename__ = "api_keys"
 
     id: str = Field(default_factory=_uuid_str, primary_key=True)
@@ -36,6 +40,7 @@ class ApiKey(SQLModel, table=True):
 
 
 class KnowledgeBase(SQLModel, table=True):
+    """知识库表实体。"""
     __tablename__ = "knowledge_bases"
 
     id: str = Field(default_factory=_uuid_str, primary_key=True)
@@ -47,6 +52,7 @@ class KnowledgeBase(SQLModel, table=True):
 
 
 class Document(SQLModel, table=True):
+    """文档表实体（含版本与入库状态）。"""
     __tablename__ = "documents"
 
     id: str = Field(default_factory=_uuid_str, primary_key=True)
@@ -65,6 +71,7 @@ class Document(SQLModel, table=True):
 
 
 class Job(SQLModel, table=True):
+    """异步任务表实体（入库/删除等）。"""
     __tablename__ = "jobs"
 
     id: str = Field(default_factory=_uuid_str, primary_key=True)

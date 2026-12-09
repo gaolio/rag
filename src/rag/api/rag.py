@@ -17,6 +17,7 @@ router = APIRouter(prefix="/api/v1/rag", tags=["RAG"])
 def _require_kb_for_tenant(
     session: Session, *, kb_id: str, tenant_id: str
 ) -> KnowledgeBase:
+    """校验知识库属于当前租户，否则返回 404（不泄露是否存在）。"""
     kb = session.exec(
         select(KnowledgeBase).where(
             KnowledgeBase.id == kb_id,
@@ -38,6 +39,7 @@ def ask(
     tenant: Annotated[Tenant, Depends(get_current_tenant)],
     session: Annotated[Session, Depends(get_session)],
 ) -> RagAskResponse:
+    """RAG 问答：在指定知识库中检索并生成带引用的回答。"""
     _require_kb_for_tenant(session, kb_id=body.kb_id, tenant_id=tenant.id)
     try:
         result = ask_service.ask(

@@ -23,6 +23,7 @@ def create_knowledge_base(
     tenant: Annotated[Tenant, Depends(get_current_tenant)],
     session: Annotated[Session, Depends(get_session)],
 ) -> KnowledgeBase:
+    """为当前租户创建知识库。"""
     kb = KnowledgeBase(
         tenant_id=tenant.id,
         name=body.name,
@@ -39,6 +40,7 @@ def list_knowledge_bases(
     tenant: Annotated[Tenant, Depends(get_current_tenant)],
     session: Annotated[Session, Depends(get_session)],
 ) -> list[KnowledgeBase]:
+    """列出当前租户下的全部知识库。"""
     return list(
         session.exec(
             select(KnowledgeBase).where(KnowledgeBase.tenant_id == tenant.id)

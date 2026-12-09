@@ -20,6 +20,7 @@ def get_job(
     tenant: Annotated[Tenant, Depends(get_current_tenant)],
     session: Annotated[Session, Depends(get_session)],
 ) -> Job:
+    """按 ID 查询当前租户下的异步任务状态。"""
     return document_service.get_job(
         session,
         tenant_id=tenant.id,

@@ -35,6 +35,7 @@ _embedding_model = None
 
 
 def get_embeddings():
+    """获取全局缓存的 BGE-M3 嵌入模型。"""
     global _embedding_model
 
     if _embedding_model is None:
@@ -56,10 +57,12 @@ def get_embeddings():
 
 
 def get_collection_name() -> str:
+    """返回配置的 Qdrant collection 名称。"""
     return Config.QDRANT_COLLECTION
 
 
 def get_client() -> QdrantClient:
+    """创建并返回 Qdrant 客户端。"""
     return QdrantClient(url=Config.QDRANT_URL)
 
 
@@ -69,7 +72,7 @@ def get_client() -> QdrantClient:
 
 
 def ensure_collection(client, name):
-
+    """若不存在则创建 dense+sparse 向量集合。"""
     if client.collection_exists(name):
         return
 
@@ -95,11 +98,7 @@ def ensure_collection(client, name):
 
 
 def generate_content_hash(content: str) -> str:
-    """
-    根据 Chunk 内容生成 SHA256。
-
-    相同内容生成相同 Hash。
-    """
+    """根据 Chunk 内容生成 SHA256（相同内容相同 Hash）。"""
 
     normalized_content = content.strip()
 
@@ -116,11 +115,7 @@ def generate_point_id(
     chunk_index: int,
     version: int,
 ) -> str:
-    """
-    Point ID = uuid5 of ``document_id:chunk_index:version``.
-
-    同一文档同一版本同一 chunk 永远得到相同 UUID。
-    """
+    """生成确定性 Point ID（uuid5 of document_id:chunk_index:version）。"""
 
     return str(
         uuid.uuid5(
@@ -142,7 +137,7 @@ def build_point_payload(
     metadata: dict,
     content_hash: str,
 ) -> dict[str, Any]:
-    """Build the canonical Qdrant payload for a chunk point."""
+    """构造 chunk 对应的标准 Qdrant payload。"""
 
     return {
         "tenant_id": tenant_id,
@@ -158,7 +153,7 @@ def build_point_payload(
 
 
 def build_kb_filter(*, tenant_id: str, kb_id: str) -> models.Filter:
-    """Mandatory tenant + KB filter for all searches."""
+    """构建强制的 tenant_id + kb_id 检索过滤条件。"""
 
     if not tenant_id:
         raise ValueError("tenant_id is required for vector search filters")
@@ -180,6 +175,7 @@ def build_kb_filter(*, tenant_id: str, kb_id: str) -> models.Filter:
 
 
 def _require_doc_metadata(doc: Document) -> dict[str, Any]:
+    """校验文档 metadata 含向量入库所需字段。"""
     meta = doc.metadata or {}
     missing = [k for k in _REQUIRED_DOC_META if meta.get(k) in (None, "")]
     if missing:
@@ -202,6 +198,7 @@ def to_sparse_vector(lexical_weights):
     # Qdrant 需要：
     # indices + values
 
+    """将 BGE-M3 lexical_weights 转为 Qdrant SparseVector。"""
     items = sorted(lexical_weights.items())
 
     return models.SparseVector(
@@ -216,9 +213,7 @@ def to_sparse_vector(lexical_weights):
 
 
 def get_existing_point_ids(client, point_ids):
-    """
-    批量查询 Qdrant 中已经存在的 Point ID。
-    """
+    """批量查询 Qdrant 中已存在的 Point ID。"""
 
     existing_ids = set()
     collection = get_collection_name()
@@ -249,7 +244,7 @@ def get_existing_point_ids(client, point_ids):
 
 
 def save_to_vector_store(documents):
-
+    """将文档块嵌入并 upsert 到 Qdrant（跳过已存在 Point）。"""
     if not documents:
         print("没有文档需要存入向量库")
         return
@@ -412,7 +407,7 @@ def delete_document_points(
     *,
     client: QdrantClient | None = None,
 ) -> None:
-    """Delete all points for a document_id."""
+    """删除指定 document_id 的全部向量点。"""
 
     if not document_id:
         raise ValueError("document_id is required")
@@ -439,7 +434,7 @@ def purge_old_versions(
     *,
     client: QdrantClient | None = None,
 ) -> None:
-    """Delete points for document_id where version < current_version."""
+    """删除 document_id 下 version 小于当前版本的旧点。"""
 
     if not document_id:
         raise ValueError("document_id is required")
@@ -478,6 +473,7 @@ def hybrid_search(
     tenant_id: str | None = None,
     kb_id: str | None = None,
 ):
+    """Dense + Sparse 双路召回并以 RRF 融合。"""
     query_filter = build_kb_filter(tenant_id=tenant_id or "", kb_id=kb_id or "")
 
     client = get_client()
@@ -559,14 +555,7 @@ def hybrid_search_with_rerank(
     tenant_id: str | None = None,
     kb_id: str | None = None,
 ):
-    """
-    完整检索流程：
-
-    1. Dense + Sparse 双路召回
-    2. RRF 融合
-    3. BGE Reranker 重排
-    4. 返回最终 Top K
-    """
+    """完整检索：双路召回、RRF 融合、Reranker 重排后返回 Top-K。"""
 
     # 第一步：混合检索召回
     recall_documents = hybrid_search(

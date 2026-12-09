@@ -13,12 +13,13 @@ from rag.worker.celery_app import celery_app
 
 
 def _utcnow() -> datetime:
+    """返回当前 UTC 时间。"""
     return datetime.now(UTC)
 
 
 @celery_app.task(bind=True, name="rag.worker.tasks.ingest_document")
 def ingest_document(self, job_id: str) -> None:
-    """Parse/split, embed+upsert+purge, then mark job succeeded and document ready."""
+    """Celery 任务：解析切分、嵌入入库、清理旧版，并标记 Job/文档成功。"""
     tracer = get_tracer()
     with tracer.trace(
         "ingest_document",
@@ -96,7 +97,7 @@ def ingest_document(self, job_id: str) -> None:
 
 @celery_app.task(bind=True, name="rag.worker.tasks.delete_document")
 def delete_document(self, job_id: str) -> None:
-    """Remove Qdrant points for a soft-deleted document, then mark job succeeded."""
+    """Celery 任务：清理软删文档的 Qdrant 点并标记 Job 成功。"""
     with Session(get_engine()) as session:
         job = session.get(Job, job_id)
         if job is None:

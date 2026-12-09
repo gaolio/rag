@@ -20,16 +20,19 @@ _CONTENT_TYPES = {
 
 
 def _utcnow() -> datetime:
+    """返回当前 UTC 时间。"""
     return datetime.now(UTC)
 
 
 def _extension(filename: str) -> str:
+    """提取文件名后缀（小写）。"""
     return Path(filename).suffix.lower()
 
 
 def _require_kb_for_tenant(
     session: Session, *, kb_id: str, tenant_id: str
 ) -> KnowledgeBase:
+    """校验知识库归属当前租户，否则 404。"""
     kb = session.exec(
         select(KnowledgeBase).where(
             KnowledgeBase.id == kb_id,
@@ -45,6 +48,7 @@ def _require_kb_for_tenant(
 
 
 def _read_upload(file: UploadFile) -> tuple[bytes, str, str, str | None]:
+    """读取并校验上传文件，返回字节、安全文件名、后缀与 content_type。"""
     filename = file.filename or ""
     ext = _extension(filename)
     if ext not in _ALLOWED_EXTENSIONS:
@@ -66,6 +70,7 @@ def _store_file(
     safe_name: str,
     data: bytes,
 ) -> str:
+    """将文件写入 UPLOAD_DIR 下的租户/知识库/文档目录。"""
     rel_dir = Path(tenant_id) / kb_id / doc_id
     dest_dir = Config.resolve_path(Config.UPLOAD_DIR) / rel_dir
     dest_dir.mkdir(parents=True, exist_ok=True)
@@ -81,7 +86,7 @@ def upload_document(
     kb_id: str,
     file: UploadFile,
 ) -> Document:
-    """Save upload under UPLOAD_DIR, create pending Document + ingest Job."""
+    """保存上传文件，创建 pending 文档与入库 Job。"""
     _require_kb_for_tenant(session, kb_id=kb_id, tenant_id=tenant_id)
 
     data, safe_name, _ext, content_type = _read_upload(file)
@@ -127,6 +132,7 @@ def upload_document(
 def get_document(
     session: Session, *, tenant_id: str, doc_id: str
 ) -> Document:
+    """按租户与文档 ID 查询文档，不存在则 404。"""
     document = session.exec(
         select(Document).where(
             Document.id == doc_id,
@@ -148,7 +154,7 @@ def reupload_document(
     doc_id: str,
     file: UploadFile,
 ) -> Document:
-    """Bump version, replace file, enqueue a new ingest job. 409 if indexing."""
+    """升版本、替换文件并入队入库；索引中则 409。"""
     document = get_document(session, tenant_id=tenant_id, doc_id=doc_id)
     if document.status == "indexing":
         raise HTTPException(
@@ -200,7 +206,7 @@ def reupload_document(
 def soft_delete_document(
     session: Session, *, tenant_id: str, doc_id: str
 ) -> Document:
-    """Mark document deleted and enqueue vector cleanup job."""
+    """标记文档删除并入队向量清理任务。"""
     document = get_document(session, tenant_id=tenant_id, doc_id=doc_id)
     if document.status == "deleted":
         return document
@@ -230,6 +236,7 @@ def soft_delete_document(
 
 
 def get_job(session: Session, *, tenant_id: str, job_id: str) -> Job:
+    """按租户与 Job ID 查询任务，不存在则 404。"""
     job = session.exec(
         select(Job).where(Job.id == job_id, Job.tenant_id == tenant_id)
     ).first()

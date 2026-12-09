@@ -32,6 +32,17 @@ def upload_document(
     session: Annotated[Session, Depends(get_session)],
     file: Annotated[UploadFile, File(...)],
 ) -> Document:
+    """上传文档到指定知识库并触发入库任务。
+
+    Args:
+        kb_id: 知识库 ID。
+        tenant: 当前租户。
+        session: 数据库会话。
+        file: 上传的文件（.md / .pdf）。
+
+    Returns:
+        新建的文档记录。
+    """
     return document_service.upload_document(
         session,
         tenant_id=tenant.id,
@@ -46,6 +57,7 @@ def get_document(
     tenant: Annotated[Tenant, Depends(get_current_tenant)],
     session: Annotated[Session, Depends(get_session)],
 ) -> Document:
+    """按 ID 获取当前租户下的文档。"""
     return document_service.get_document(
         session,
         tenant_id=tenant.id,
@@ -60,6 +72,7 @@ def reupload_document(
     session: Annotated[Session, Depends(get_session)],
     file: Annotated[UploadFile, File(...)],
 ) -> Document:
+    """重新上传文档内容并触发重新入库。"""
     return document_service.reupload_document(
         session,
         tenant_id=tenant.id,
@@ -74,6 +87,7 @@ def delete_document(
     tenant: Annotated[Tenant, Depends(get_current_tenant)],
     session: Annotated[Session, Depends(get_session)],
 ) -> Document:
+    """软删除文档并触发向量清理任务。"""
     return document_service.soft_delete_document(
         session,
         tenant_id=tenant.id,

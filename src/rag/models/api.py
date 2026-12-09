@@ -2,6 +2,7 @@ from pydantic import BaseModel, Field
 
 
 class RagAskRequest(BaseModel):
+    """旧版 RAG 问答请求模型。"""
     question: str = Field(
         ...,
         min_length=1,
@@ -20,6 +21,7 @@ class RagAskRequest(BaseModel):
 
 # RAG Response
 class SourceResponse(BaseModel):
+    """旧版引用源响应模型。"""
     citation_id: str
     chunk_id: str
     document_id: str
@@ -29,6 +31,7 @@ class SourceResponse(BaseModel):
 
 # RAG Response
 class RagAskResponse(BaseModel):
+    """旧版 RAG 问答响应模型。"""
     sources: list[SourceResponse]
     answer: str
     question: str

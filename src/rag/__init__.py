@@ -3,6 +3,7 @@ from rag.store.vector_store import hybrid_search_with_rerank, save_to_vector_sto
 
 
 def get_chunks():
+    """加载知识库目录下全部 Markdown 并切分为 chunks。"""
     files = load_markdown_files()
     if not files:
         print("未找到 markdown 文件")
@@ -25,11 +26,13 @@ def get_chunks():
 
 
 def query():
+    """对示例问题执行混合检索并打印结果。"""
     result = hybrid_search_with_rerank(query="前端错误类型有哪些")
     print(result)
 
 
 def main() -> None:
+    """本地调试入口：切分入库后执行一次示例查询。"""
     chunks = get_chunks()
     if chunks and len(chunks):
         # print(chunks, "嘿嘿嘿😁")

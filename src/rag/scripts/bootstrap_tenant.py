@@ -1,8 +1,4 @@
-"""Create a tenant and one API key; print the raw key once.
-
-Usage:
-    uv run python -m rag.scripts.bootstrap_tenant [tenant_name]
-"""
+"""创建租户与一把 API Key，并打印仅一次的原始 Key。"""
 
 from __future__ import annotations
 
@@ -19,11 +15,12 @@ from rag.core.models.entities import ApiKey, Tenant
 
 def generate_raw_key() -> str:
     # Prefix helps identify keys in logs; secret is url-safe.
+    """生成带 rag_live_ 前缀的一次性原始 API Key。"""
     return f"rag_live_{secrets.token_urlsafe(32)}"
 
 
 def bootstrap_tenant(name: str = "default", key_name: str = "default") -> str:
-    """Create tenant + API key row; return the one-time raw key."""
+    """创建租户与 API Key 记录，返回仅展示一次的原始 Key。"""
     engine = get_engine()
     init_db(engine)
 
@@ -55,6 +52,7 @@ def bootstrap_tenant(name: str = "default", key_name: str = "default") -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """命令行入口：解析参数并引导创建租户。"""
     parser = argparse.ArgumentParser(description="Bootstrap a tenant + API key")
     parser.add_argument(
         "name",
