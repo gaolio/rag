@@ -72,6 +72,8 @@ def test_ask_returns_answer_and_sources_with_citation_id(monkeypatch):
     assert result["sources"][0]["content"] == "Alpha facts about widgets."
     assert result["sources"][1]["citation_id"] == "2"
     assert result["question"] == "What about widgets?"
+    assert result.get("request_id")
+    assert isinstance(result["request_id"], str)
 
 
 def test_token_budget_drops_lowest_score_chunks(monkeypatch):

@@ -69,4 +69,5 @@ def ask(
         answer=result["answer"],
         question=result["question"],
         sources=[SourceResponse(**s) for s in result["sources"]],
+        request_id=result.get("request_id"),
     )

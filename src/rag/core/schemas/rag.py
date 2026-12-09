@@ -24,3 +24,4 @@ class RagAskResponse(BaseModel):
     answer: str
     question: str
     sources: list[SourceResponse]
+    request_id: Optional[str] = None

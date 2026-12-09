@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import uuid
 from typing import Any, Optional
 
 from langchain_core.documents import Document
 
 from rag.core.llm.factory import get_llm_provider
+from rag.core.obs.langfuse import get_tracer
 from rag.store.vector_store import hybrid_search_with_rerank
 
 # Rough char→token estimate for budget trimming (no tokenizer dependency).
@@ -109,6 +111,25 @@ def _source_from_doc(doc: Document, citation_id: str) -> dict[str, Any]:
     return source
 
 
+def _usage_details(usage: Any) -> Optional[dict[str, int]]:
+    """Map provider usage dict to Langfuse usage_details (input/output)."""
+    if not isinstance(usage, dict):
+        return None
+    details: dict[str, int] = {}
+    prompt = usage.get("prompt_tokens", usage.get("input_tokens", usage.get("input")))
+    completion = usage.get(
+        "completion_tokens", usage.get("output_tokens", usage.get("output"))
+    )
+    try:
+        if prompt is not None:
+            details["input"] = int(prompt)
+        if completion is not None:
+            details["output"] = int(completion)
+    except (TypeError, ValueError):
+        return None
+    return details or None
+
+
 def ask(
     *,
     question: str,
@@ -117,31 +138,69 @@ def ask(
     top_k: int = 5,
     llm: Optional[Any] = None,
     token_budget: Optional[int] = None,
+    request_id: Optional[str] = None,
 ) -> dict[str, Any]:
     """Retrieve, build cited prompt, call LLM, return answer + sources."""
-    documents = hybrid_search_with_rerank(
-        query=question,
-        recall_top_k=max(20, top_k * 4),
-        rerank_top_k=top_k,
-        tenant_id=tenant_id,
-        kb_id=kb_id,
-    )
-    budget = CONTEXT_TOKEN_BUDGET if token_budget is None else token_budget
-    trimmed = trim_documents_to_budget(
-        documents,
-        budget_tokens=budget,
-        question=question,
-    )
-    messages = build_context_prompt(trimmed, question)
-    provider = llm or get_llm_provider()
-    result = provider.generate(messages, temperature=0.2)
-    sources = [
-        _source_from_doc(doc, str(idx))
-        for idx, doc in enumerate(trimmed, start=1)
-    ]
-    return {
-        "answer": result["text"],
+    request_id = request_id or str(uuid.uuid4())
+    tracer = get_tracer()
+    metadata = {
+        "tenant_id": tenant_id,
+        "kb_id": kb_id,
+        "request_id": request_id,
         "question": question,
-        "sources": sources,
-        "usage": result.get("usage"),
     }
+
+    try:
+        with tracer.trace("ask", input=question, metadata=metadata) as root:
+            # hybrid_search_with_rerank is one call → single retrieve span
+            with root.span("retrieve", input=question, metadata=metadata) as retrieve:
+                documents = hybrid_search_with_rerank(
+                    query=question,
+                    recall_top_k=max(20, top_k * 4),
+                    rerank_top_k=top_k,
+                    tenant_id=tenant_id,
+                    kb_id=kb_id,
+                )
+                retrieve.update(output={"n_docs": len(documents)})
+
+            budget = CONTEXT_TOKEN_BUDGET if token_budget is None else token_budget
+            trimmed = trim_documents_to_budget(
+                documents,
+                budget_tokens=budget,
+                question=question,
+            )
+            messages = build_context_prompt(trimmed, question)
+            provider = llm or get_llm_provider()
+            model_name = getattr(provider, "model", None) or getattr(
+                provider, "model_name", None
+            )
+
+            with root.generation(
+                "generate",
+                input=messages,
+                metadata=metadata,
+                model=str(model_name) if model_name else None,
+            ) as gen:
+                result = provider.generate(messages, temperature=0.2)
+                gen.update(
+                    output=result.get("text"),
+                    usage_details=_usage_details(result.get("usage")),
+                )
+
+            sources = [
+                _source_from_doc(doc, str(idx))
+                for idx, doc in enumerate(trimmed, start=1)
+            ]
+            payload = {
+                "answer": result["text"],
+                "question": question,
+                "sources": sources,
+                "usage": result.get("usage"),
+                "request_id": request_id,
+            }
+            root.update(
+                output={"answer": payload["answer"], "n_sources": len(sources)}
+            )
+            return payload
+    finally:
+        tracer.flush()
