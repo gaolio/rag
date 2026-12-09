@@ -24,15 +24,7 @@ def _require_kb_for_tenant(
         )
     ).first()
     if kb is None:
-        # Missing or belonging to another tenant — do not leak existence.
-        other = session.exec(
-            select(KnowledgeBase).where(KnowledgeBase.id == kb_id)
-        ).first()
-        if other is not None and other.tenant_id != tenant_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Knowledge base does not belong to this tenant",
-            )
+        # Missing or other tenant — always 404 (do not leak existence).
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Knowledge base not found",

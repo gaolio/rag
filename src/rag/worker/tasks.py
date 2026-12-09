@@ -58,7 +58,7 @@ def ingest_document(self, job_id: str) -> None:
 
             if job.document_id:
                 document = session.get(Document, job.document_id)
-                if document is not None:
+                if document is not None and document.status != "deleted":
                     document.status = "ready"
                     document.error_message = None
                     document.updated_at = _utcnow()
@@ -81,7 +81,8 @@ def ingest_document(self, job_id: str) -> None:
                 session.add(job)
                 if job.document_id:
                     document = session.get(Document, job.document_id)
-                    if document is not None:
+                    # Do not overwrite soft-deleted documents on failure either.
+                    if document is not None and document.status != "deleted":
                         document.status = "failed"
                         document.error_message = str(exc)
                         document.updated_at = _utcnow()

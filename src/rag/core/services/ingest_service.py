@@ -109,6 +109,8 @@ def run_parse_split(session: Session, job_id: str) -> list[LCDocument]:
     document = session.get(Document, job.document_id)
     if document is None:
         raise ValueError(f"Document not found: {job.document_id}")
+    if document.status == "deleted":
+        raise ValueError(f"Document {job.document_id} is deleted; skip ingest")
 
     document.status = "indexing"
     document.updated_at = _utcnow()
@@ -134,6 +136,8 @@ def run_ingest(session: Session, job_id: str) -> list[LCDocument]:
     document = session.get(Document, job.document_id)
     if document is None:
         raise ValueError(f"Document not found: {job.document_id}")
+    if document.status == "deleted":
+        raise ValueError(f"Document {job.document_id} is deleted; skip ingest")
 
     enriched = _enrich_chunks_for_document(chunks, document)
 

@@ -204,6 +204,11 @@ def soft_delete_document(
     document = get_document(session, tenant_id=tenant_id, doc_id=doc_id)
     if document.status == "deleted":
         return document
+    if document.status == "indexing":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Document is currently indexing",
+        )
 
     document.status = "deleted"
     document.updated_at = _utcnow()
