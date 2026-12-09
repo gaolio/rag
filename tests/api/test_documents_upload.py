@@ -21,6 +21,11 @@ def two_tenants(tmp_path, monkeypatch):
     upload_dir = tmp_path / "uploads"
     upload_dir.mkdir()
     monkeypatch.setattr(Config, "UPLOAD_DIR", upload_dir)
+    # Keep upload API tests focused on persistence; ingest is covered in worker tests.
+    monkeypatch.setattr(
+        "rag.core.services.document_service.ingest_document.delay",
+        lambda job_id: None,
+    )
 
     engine = get_engine(force_new=True)
     init_db(engine)

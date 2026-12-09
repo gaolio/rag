@@ -9,6 +9,7 @@ from sqlmodel import Session, select
 
 from rag.core.models.entities import Document, Job, KnowledgeBase
 from rag.utils.config import Config
+from rag.worker.tasks import ingest_document
 
 _ALLOWED_EXTENSIONS = {".md", ".pdf"}
 _CONTENT_TYPES = {
@@ -94,6 +95,8 @@ def upload_document(
     session.add(job)
     session.commit()
     session.refresh(document)
+    session.refresh(job)
+    ingest_document.delay(job.id)
     return document
 
 
