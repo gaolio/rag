@@ -6,7 +6,7 @@ from sqlmodel import Session
 
 from rag.core.db import get_engine
 from rag.core.models.entities import Document, Job
-from rag.core.services.ingest_service import run_parse_split
+from rag.core.services.ingest_service import run_ingest
 from rag.worker.celery_app import celery_app
 
 
@@ -16,7 +16,7 @@ def _utcnow() -> datetime:
 
 @celery_app.task(bind=True, name="rag.worker.tasks.ingest_document")
 def ingest_document(self, job_id: str) -> None:
-    """Parse/split document then mark job succeeded and document ready (no Qdrant yet)."""
+    """Parse/split, embed+upsert+purge, then mark job succeeded and document ready."""
     with Session(get_engine()) as session:
         job = session.get(Job, job_id)
         if job is None:
@@ -32,8 +32,7 @@ def ingest_document(self, job_id: str) -> None:
         session.commit()
 
         try:
-            # Real parse + split; vector upsert arrives in a later task.
-            run_parse_split(session, job_id)
+            run_ingest(session, job_id)
 
             job = session.get(Job, job_id)
             if job is None:

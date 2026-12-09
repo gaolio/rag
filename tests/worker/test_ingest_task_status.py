@@ -31,6 +31,15 @@ def tenant_env(tmp_path, monkeypatch, celery_eager):
     upload_dir = tmp_path / "uploads"
     upload_dir.mkdir()
     monkeypatch.setattr(Config, "UPLOAD_DIR", upload_dir)
+    # Avoid loading BGE / hitting Qdrant in eager ingest tests.
+    monkeypatch.setattr(
+        "rag.core.services.ingest_service.save_to_vector_store",
+        lambda documents: None,
+    )
+    monkeypatch.setattr(
+        "rag.core.services.ingest_service.purge_old_versions",
+        lambda document_id, current_version, **kwargs: None,
+    )
 
     engine = get_engine(force_new=True)
     init_db(engine)

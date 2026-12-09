@@ -44,3 +44,8 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.6",
 ]
+
+[tool.pytest.ini_options]
+markers = [
+    "integration: tests that need external services (Qdrant, models, etc.)",
+]

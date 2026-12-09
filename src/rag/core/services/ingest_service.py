@@ -9,6 +9,7 @@ from sqlmodel import Session
 from rag.chunk.markdown import load_markdown_file, split_markdown_content
 from rag.chunk.pdf import load_and_split_pdf
 from rag.core.models.entities import Document, Job
+from rag.store.vector_store import purge_old_versions, save_to_vector_store
 from rag.utils.config import Config
 
 _MD_TYPES = {"text/markdown", "text/x-markdown", "text/plain"}
@@ -73,6 +74,30 @@ def _parse_and_split(document: Document) -> list[LCDocument]:
     return chunks
 
 
+def _enrich_chunks_for_document(
+    chunks: list[LCDocument],
+    document: Document,
+) -> list[LCDocument]:
+    """Attach tenant/kb/document/version/chunk identity for vector upsert."""
+    enriched: list[LCDocument] = []
+    for index, chunk in enumerate(chunks):
+        meta = dict(chunk.metadata or {})
+        meta.update(
+            {
+                "tenant_id": document.tenant_id,
+                "kb_id": document.kb_id,
+                "document_id": document.id,
+                "version": document.version,
+                "chunk_index": index,
+                "chunk_id": f"{document.id}:{index}",
+            }
+        )
+        enriched.append(
+            LCDocument(page_content=chunk.page_content, metadata=meta)
+        )
+    return enriched
+
+
 def run_parse_split(session: Session, job_id: str) -> list[LCDocument]:
     """Load document for job, parse + split, update job stages. No vector upsert."""
     job = session.get(Job, job_id)
@@ -96,3 +121,27 @@ def run_parse_split(session: Session, job_id: str) -> list[LCDocument]:
     _update_job(session, job, stage="split", progress=50)
 
     return chunks
+
+
+def run_ingest(session: Session, job_id: str) -> list[LCDocument]:
+    """Parse/split then embed+upsert+purge old versions for the job's document."""
+    chunks = run_parse_split(session, job_id)
+
+    job = session.get(Job, job_id)
+    if job is None or not job.document_id:
+        raise ValueError(f"Job not found or missing document_id: {job_id}")
+
+    document = session.get(Document, job.document_id)
+    if document is None:
+        raise ValueError(f"Document not found: {job.document_id}")
+
+    enriched = _enrich_chunks_for_document(chunks, document)
+
+    _update_job(session, job, stage="embed", progress=70)
+    save_to_vector_store(enriched)
+
+    _update_job(session, job, stage="upsert", progress=85)
+    purge_old_versions(document.id, document.version)
+
+    _update_job(session, job, stage="purge", progress=95)
+    return enriched

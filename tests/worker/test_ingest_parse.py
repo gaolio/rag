@@ -169,9 +169,18 @@ def test_run_parse_split_pdf_yields_text_chunks(parse_env):
 
 
 def test_ingest_document_runs_parse_split_then_ready(parse_env, monkeypatch):
-    """Eager task path: real parse/split then document ready."""
+    """Eager task path: real parse/split then document ready (vector ops mocked)."""
     from rag.worker.celery_app import celery_app
     from rag.worker.tasks import ingest_document
+
+    monkeypatch.setattr(
+        "rag.core.services.ingest_service.save_to_vector_store",
+        lambda documents: None,
+    )
+    monkeypatch.setattr(
+        "rag.core.services.ingest_service.purge_old_versions",
+        lambda document_id, current_version, **kwargs: None,
+    )
 
     celery_app.conf.task_always_eager = True
     celery_app.conf.task_eager_propagates = True
@@ -203,3 +212,55 @@ def test_ingest_document_runs_parse_split_then_ready(parse_env, monkeypatch):
     finally:
         celery_app.conf.task_always_eager = False
         celery_app.conf.task_eager_propagates = False
+
+
+def test_run_ingest_calls_upsert_and_purge(parse_env, monkeypatch):
+    """Ingest wires enrich → save_to_vector_store → purge_old_versions (mocked)."""
+    from rag.core.services.ingest_service import run_ingest
+
+    saved: list = []
+    purged: list[tuple] = []
+
+    monkeypatch.setattr(
+        "rag.core.services.ingest_service.save_to_vector_store",
+        lambda documents: saved.append(list(documents)),
+    )
+    monkeypatch.setattr(
+        "rag.core.services.ingest_service.purge_old_versions",
+        lambda document_id, current_version, **kwargs: purged.append(
+            (document_id, current_version)
+        ),
+    )
+
+    engine = parse_env["engine"]
+    md = b"# Title\n\n## A\n\nAlpha.\n\n## B\n\nBeta.\n"
+
+    with Session(engine) as session:
+        job_id, doc_id = _create_doc_and_job(
+            session,
+            tenant_id=parse_env["tenant_id"],
+            kb_id=parse_env["kb_id"],
+            upload_dir=parse_env["upload_dir"],
+            filename="notes.md",
+            data=md,
+            content_type="text/markdown",
+        )
+
+        chunks = run_ingest(session, job_id)
+
+        assert len(chunks) >= 1
+        assert saved and len(saved[0]) == len(chunks)
+        for i, chunk in enumerate(saved[0]):
+            assert chunk.metadata["document_id"] == doc_id
+            assert chunk.metadata["tenant_id"] == parse_env["tenant_id"]
+            assert chunk.metadata["kb_id"] == parse_env["kb_id"]
+            assert chunk.metadata["version"] == 1
+            assert chunk.metadata["chunk_index"] == i
+            assert chunk.metadata["chunk_id"] == f"{doc_id}:{i}"
+
+        assert purged == [(doc_id, 1)]
+
+        job = session.get(Job, job_id)
+        assert job is not None
+        assert job.stage == "purge"
+        assert job.progress >= 90
