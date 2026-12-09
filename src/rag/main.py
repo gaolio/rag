@@ -1,4 +1,16 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+
+from rag.api.knowledge_bases import router as knowledge_bases_router
+from rag.core.db import init_db
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    yield
+
 
 app = FastAPI(
     title="RAG API",
@@ -13,10 +25,12 @@ app = FastAPI(
             "description": "RAG model API",
         }
     ],
+    lifespan=lifespan,
 )
 
 
 # app.include_router(rag.router)
+app.include_router(knowledge_bases_router)
 
 
 @app.get("/health")
