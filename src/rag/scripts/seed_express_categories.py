@@ -1,4 +1,5 @@
-"""Seed demo express-ops knowledge base and category tree."""
+# rag/scripts/seed_express_categories.py
+# 初始化「快递运营知识库」及其一二级分类（可重复执行）
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from rag.models.knowledge_category import KnowledgeCategory
 KB_NAME = "快递运营知识库"
 KB_DESCRIPTION = "存放快递日常运营相关制度和流程"
 
-# (name, children_names) — Level-1 with optional Level-2
+# (一级分类名, 二级分类名列表)
 TAXONOMY: list[tuple[str, list[str]]] = [
     ("收件揽收", ["上门取件", "揽收规范"]),
     ("仓储管理", ["入库管理", "出库管理"]),
@@ -22,6 +23,7 @@ TAXONOMY: list[tuple[str, list[str]]] = [
 
 
 def _get_or_create_kb(db) -> tuple[KnowledgeBase, bool]:
+    """按名称获取或创建知识库；已存在则跳过创建。"""
     existing = db.scalar(
         select(KnowledgeBase).where(KnowledgeBase.name == KB_NAME)
     )
@@ -40,6 +42,7 @@ def _get_or_create_kb(db) -> tuple[KnowledgeBase, bool]:
 def _find_category(
     db, knowledge_base_id: int, name: str, parent_id: int | None
 ) -> KnowledgeCategory | None:
+    """在同一知识库、同一父节点下按名称查找分类。"""
     return db.scalar(
         select(KnowledgeCategory).where(
             KnowledgeCategory.knowledge_base_id == knowledge_base_id,
@@ -56,6 +59,7 @@ def _get_or_create_category(
     parent_id: int | None,
     sort_order: int,
 ) -> KnowledgeCategory:
+    """获取或创建分类；已存在则直接返回。"""
     existing = _find_category(db, knowledge_base_id, name, parent_id)
     if existing is not None:
         print(
@@ -82,6 +86,7 @@ def _get_or_create_category(
 
 
 def seed() -> None:
+    """写入演示知识库与分类树。"""
     db = SessionLocal()
     try:
         kb, _ = _get_or_create_kb(db)
