@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.20.1",
     "celery[redis]>=5.4.0",
     "chromadb>=1.5.9",
     "fastapi>=0.165.2",
@@ -19,19 +20,19 @@ dependencies = [
     "langchain-text-splitters>=1.2.0",
     "langfuse>=2.0.0",
     "ollama>=0.6.5",
+    "psycopg[binary]>=3.3.10",
     "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
     "pypdf>=7.3.0",
     "python-dotenv>=1.2.4",
     "python-multipart>=0.0.34",
     "qdrant-client==1.20.0",
     "rank-bm25>=0.2.2",
     "redis>=5.0.0",
+    "sqlalchemy>=2.1.10",
     "sqlmodel>=0.0.22",
     "uvicorn[standard]>=0.55.0",
 ]
-
-[project.scripts]
-rag = "rag:main"
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]

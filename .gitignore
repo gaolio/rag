@@ -1,9 +1,57 @@
+# Byte-compiled / cache
 __pycache__/
 *.py[cod]
-.env
-data/app.db
-data/uploads/
-.DS_Store
+*$py.class
+*.so
+.Python
+
+# Virtual environments
 .venv/
+venv/
+env/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Packaging / build
+build/
 dist/
 *.egg-info/
+*.egg
+.eggs/
+pip-wheel-metadata/
+
+# Test / lint / type caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+*.cover
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local runtime data
+data/app.db
+data/uploads/
+data/vector_store/
+
+# Logs / temp
+*.log
+tmp/
+temp/
