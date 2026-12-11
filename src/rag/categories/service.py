@@ -2,7 +2,12 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from rag.categories.schemas import CategoryCreate
+from rag.categories.schemas import (
+    CategoryCreate,
+    CategoryTreeNode,
+    CategoryUpdate,
+)
+from rag.models.document import Document
 from rag.models.knowledge_base import KnowledgeBase
 from rag.models.knowledge_category import KnowledgeCategory
 
@@ -88,3 +93,96 @@ def create_category(db: Session, data: CategoryCreate) -> KnowledgeCategory:
 
 def get_category(db: Session, category_id: int) -> KnowledgeCategory:
     return _get_category_or_404(db, category_id)
+
+
+def list_category_tree(
+    db: Session, knowledge_base_id: int
+) -> list[CategoryTreeNode]:
+    _assert_kb_exists(db, knowledge_base_id)
+    rows = db.scalars(
+        select(KnowledgeCategory)
+        .where(KnowledgeCategory.knowledge_base_id == knowledge_base_id)
+        .order_by(KnowledgeCategory.sort_order, KnowledgeCategory.id)
+    ).all()
+    by_parent: dict[int | None, list[KnowledgeCategory]] = {}
+    for row in rows:
+        by_parent.setdefault(row.parent_id, []).append(row)
+
+    def build(parent_id: int | None) -> list[CategoryTreeNode]:
+        nodes: list[CategoryTreeNode] = []
+        for row in by_parent.get(parent_id, []):
+            node = CategoryTreeNode.model_validate(row)
+            node.children = build(row.id)
+            nodes.append(node)
+        return nodes
+
+    return build(None)
+
+
+def _has_children(db: Session, category_id: int) -> bool:
+    child_id = db.scalar(
+        select(KnowledgeCategory.id)
+        .where(KnowledgeCategory.parent_id == category_id)
+        .limit(1)
+    )
+    return child_id is not None
+
+
+def update_category(
+    db: Session, category_id: int, data: CategoryUpdate
+) -> KnowledgeCategory:
+    category = _get_category_or_404(db, category_id)
+    payload = data.model_dump(exclude_unset=True)
+
+    if "parent_id" in payload and payload["parent_id"] != category.parent_id:
+        if _has_children(db, category.id):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot reparent a category that has children",
+            )
+        new_parent_id = payload["parent_id"]
+        if new_parent_id == category.id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot set parent_id to self",
+            )
+        _assert_parent_valid(db, category.knowledge_base_id, new_parent_id)
+
+    new_name = payload.get("name", category.name)
+    new_parent_id = (
+        payload["parent_id"] if "parent_id" in payload else category.parent_id
+    )
+    if new_name != category.name or new_parent_id != category.parent_id:
+        _assert_sibling_name_unique(
+            db,
+            category.knowledge_base_id,
+            new_parent_id,
+            new_name,
+            exclude_id=category.id,
+        )
+
+    for key, value in payload.items():
+        setattr(category, key, value)
+
+    db.commit()
+    db.refresh(category)
+    return category
+
+
+def delete_category(db: Session, category_id: int) -> None:
+    category = _get_category_or_404(db, category_id)
+    if _has_children(db, category_id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Category has children; delete them first",
+        )
+    has_docs = db.scalar(
+        select(Document.id).where(Document.category_id == category_id).limit(1)
+    )
+    if has_docs is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Category has documents; delete them first",
+        )
+    db.delete(category)
+    db.commit()
